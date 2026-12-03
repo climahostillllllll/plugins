@@ -11,7 +11,7 @@ import { EquicordDevs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
 import { Channel, User, VoiceState } from "@vencord/discord-types";
 import { findByPropsLazy } from "@webpack";
-import { Menu, React, RelationshipStore, UserStore, VoiceStateStore } from "@webpack/common";
+import { Menu, React, UserStore, VoiceStateStore } from "@webpack/common";
 
 type TFollowedUserInfo = {
     lastChannelId: string | null;
@@ -46,7 +46,7 @@ const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { user }: U
     const [checked, setChecked] = React.useState(followedUserInfo?.userId === user?.id);
 
     if (!user) return;
-    if (UserStore.getCurrentUser().id === user.id || !RelationshipStore.getFriendIDs().includes(user.id)) return;
+    if (UserStore.getCurrentUser().id === user.id) return;
 
     children.push(
         <Menu.MenuSeparator />,
@@ -73,20 +73,19 @@ const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { user }: U
 
 export default definePlugin({
     name: "FollowVoiceUser",
-    description: "Follow a friend in voice chat.",
+    description: "Follow a user (friend or not) in voice chat.",
     tags: ["Voice"],
     authors: [EquicordDevs.TheArmagan],
     settings,
     settingsAboutComponent: () => (
         <Notice.Info>
-            This Plugin is used to follow a Friend/Friends into voice chat(s).
+            This Plugin is used to follow a user (friend or not) into voice chat(s).
         </Notice.Info>
     ),
     flux: {
         async VOICE_STATE_UPDATES({ voiceStates }: { voiceStates: VoiceState[]; }) {
             const followed = followedUserInfo;
             if (!followed) return;
-            if (!RelationshipStore.getFriendIDs().includes(followed.userId)) return;
 
             if (
                 settings.store.onlyWhenInVoice
