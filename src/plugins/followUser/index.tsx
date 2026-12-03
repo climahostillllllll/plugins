@@ -14,7 +14,7 @@ import { findByPropsLazy } from "@webpack";
 import { Menu, React, RelationshipStore, UserStore, VoiceStateStore } from "@webpack/common";
 
 type TFollowedUserInfo = {
-    lastChannelId: string;
+    lastChannelId: string | null;
     userId: string;
 } | null;
 
@@ -41,10 +41,12 @@ const settings = definePluginSettings({
     }
 });
 
-const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { channel, user }: UserContextProps) => {
-    if (UserStore.getCurrentUser().id === user.id || !RelationshipStore.getFriendIDs().includes(user.id)) return;
+const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { user }: UserContextProps) => {
+    // Hooks sempre antes de qualquer return condicional
+    const [checked, setChecked] = React.useState(followedUserInfo?.userId === user?.id);
 
-    const [checked, setChecked] = React.useState(followedUserInfo?.userId === user.id);
+    if (!user) return;
+    if (UserStore.getCurrentUser().id === user.id || !RelationshipStore.getFriendIDs().includes(user.id)) return;
 
     children.push(
         <Menu.MenuSeparator />,
@@ -60,12 +62,12 @@ const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { channel, 
                 }
 
                 followedUserInfo = {
-                    lastChannelId: UserStore.getCurrentUser().id,
+                    lastChannelId: null,
                     userId: user.id
                 };
                 setChecked(true);
             }}
-        ></Menu.MenuCheckboxItem>
+        />
     );
 };
 
@@ -82,30 +84,30 @@ export default definePlugin({
     ),
     flux: {
         async VOICE_STATE_UPDATES({ voiceStates }: { voiceStates: VoiceState[]; }) {
-            if (!followedUserInfo) return;
-            if (!RelationshipStore.getFriendIDs().includes(followedUserInfo.userId)) return;
+            const followed = followedUserInfo;
+            if (!followed) return;
+            if (!RelationshipStore.getFriendIDs().includes(followed.userId)) return;
 
             if (
                 settings.store.onlyWhenInVoice
                 && !VoiceStateStore.getVoiceStateForUser(UserStore.getCurrentUser().id)
             ) return;
 
-            voiceStates.forEach(voiceState => {
-                if (
-                    voiceState.userId === followedUserInfo!.userId
-                    && voiceState.channelId
-                    && voiceState.channelId !== followedUserInfo!.lastChannelId
-                ) {
-                    followedUserInfo!.lastChannelId = voiceState.channelId;
-                    voiceChannelAction.selectVoiceChannel(followedUserInfo!.lastChannelId);
-                } else if (
-                    voiceState.userId === followedUserInfo!.userId
-                    && !voiceState.channelId
-                    && settings.store.leaveWhenUserLeaves
-                ) {
+            const state = voiceStates.find(s => s.userId === followed.userId);
+            if (!state) return;
+
+            if (state.channelId) {
+                if (state.channelId === followed.lastChannelId) return;
+
+                followed.lastChannelId = state.channelId;
+                voiceChannelAction.selectVoiceChannel(state.channelId);
+            } else {
+                followed.lastChannelId = null;
+
+                if (settings.store.leaveWhenUserLeaves) {
                     voiceChannelAction.selectVoiceChannel(null);
                 }
-            });
+            }
         }
     },
     contextMenus: {
