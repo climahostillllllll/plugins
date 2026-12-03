@@ -85,7 +85,7 @@ export default definePlugin({
                             } catch {
                                 try { VoiceActions.toggleSelfDeaf(); } catch {}
                             }
-                        }, 100);
+                        }, 50);
                     }
                 }
             }
