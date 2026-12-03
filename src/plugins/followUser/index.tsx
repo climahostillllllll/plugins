@@ -1,7 +1,7 @@
 /*
-- Vencord, a Discord client mod
-- Copyright (c) 2025 Vendicated and contributors
-- SPDX-License-Identifier: GPL-3.0-or-later
+ * Vencord, a Discord client mod
+ * Copyright (c) 2025 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 import { NavContextMenuPatchCallback } from "@api/ContextMenu";
@@ -11,7 +11,7 @@ import { EquicordDevs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
 import { Channel, User, VoiceState } from "@vencord/discord-types";
 import { findByPropsLazy } from "@webpack";
-import { Menu, React, UserStore, VoiceStateStore } from "@webpack/common";
+import { Menu, React, RelationshipStore, UserStore, VoiceStateStore } from "@webpack/common";
 
 type TFollowedUserInfo = {
     lastChannelId: string;
@@ -41,8 +41,8 @@ const settings = definePluginSettings({
     }
 });
 
-const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { user }: UserContextProps) => {
-    if (UserStore.getCurrentUser().id === user.id) return;
+const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { channel, user }: UserContextProps) => {
+    if (UserStore.getCurrentUser().id === user.id || !RelationshipStore.getFriendIDs().includes(user.id)) return;
 
     const [checked, setChecked] = React.useState(followedUserInfo?.userId === user.id);
 
@@ -59,38 +59,31 @@ const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { user }: U
                     return;
                 }
 
-                const targetChannelId = VoiceStateStore.getVoiceStateForUser(user.id)?.channelId ?? "";
-
                 followedUserInfo = {
-                    lastChannelId: targetChannelId,
+                    lastChannelId: UserStore.getCurrentUser().id,
                     userId: user.id
                 };
                 setChecked(true);
-
-                // Se o usuário já estiver em uma call (e a regra de "onlyWhenInVoice" permitir), entra na hora
-                const isMeInVoice = !!VoiceStateStore.getVoiceStateForUser(UserStore.getCurrentUser().id);
-                if (targetChannelId && (!settings.store.onlyWhenInVoice || isMeInVoice)) {
-                    voiceChannelAction.selectVoiceChannel(targetChannelId);
-                }
             }}
-        />
+        ></Menu.MenuCheckboxItem>
     );
 };
 
 export default definePlugin({
     name: "FollowVoiceUser",
-    description: "Follow any user in voice chat.",
+    description: "Follow a friend in voice chat.",
     tags: ["Voice"],
     authors: [EquicordDevs.TheArmagan],
     settings,
     settingsAboutComponent: () => (
         <Notice.Info>
-            This Plugin is used to follow any user into voice chat(s).
+            This Plugin is used to follow a Friend/Friends into voice chat(s).
         </Notice.Info>
     ),
     flux: {
         async VOICE_STATE_UPDATES({ voiceStates }: { voiceStates: VoiceState[]; }) {
             if (!followedUserInfo) return;
+            if (!RelationshipStore.getFriendIDs().includes(followedUserInfo.userId)) return;
 
             if (
                 settings.store.onlyWhenInVoice
@@ -110,7 +103,6 @@ export default definePlugin({
                     && !voiceState.channelId
                     && settings.store.leaveWhenUserLeaves
                 ) {
-                    followedUserInfo!.lastChannelId = "";
                     voiceChannelAction.selectVoiceChannel(null);
                 }
             });
