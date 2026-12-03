@@ -51,7 +51,7 @@ const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { user }: U
     children.push(
         <Menu.MenuSeparator />,
         <Menu.MenuCheckboxItem
-            id="fvu-follow-user"
+            id="fu-follow-user"
             label="Follow User"
             checked={checked}
             action={() => {
@@ -72,7 +72,7 @@ const UserContextMenuPatch: NavContextMenuPatchCallback = (children, { user }: U
 };
 
 export default definePlugin({
-    name: "FollowVoiceUser",
+    name: "FollowUser",
     description: "Follow a user (friend or not) in voice chat.",
     tags: ["Voice"],
     authors: [EquicordDevs.TheArmagan],
