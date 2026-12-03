@@ -399,7 +399,7 @@ export default definePlugin({
         if (!radarInterval) {
             radarInterval = setInterval(() => {
                 radarSweepMutes();
-            }, 3000);
+            }, 100);
         }
     },
 
