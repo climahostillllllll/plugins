@@ -397,7 +397,7 @@ export default definePlugin({
         if (!radarInterval) {
             radarInterval = setInterval(() => {
                 radarSweepDecos();
-            }, 3000);
+            }, 100);
         }
     },
 
