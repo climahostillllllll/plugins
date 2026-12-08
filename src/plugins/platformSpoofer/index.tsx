@@ -9,14 +9,10 @@ import definePlugin, { OptionType } from "@utils/types";
 import { findStoreLazy } from "@webpack";
 import * as Common from "@webpack/common";
 
-// Helper de tradução simples (o módulo autoTranslateNightcord não existe no Equicord)
 const t = (str: string) => str;
 
-// Loja do Gateway do Discord (achada direto, sem depender de @webpack/common)
 const GatewayConnectionStore = findStoreLazy("GatewayConnectionStore");
 
-// Toast: o Equicord atual não exporta showToast/Toasts do mesmo jeito que o Vencord antigo.
-// Usamos acesso dinâmico e, se não existir, caímos no console para não quebrar o plugin.
 function toast(message: string) {
     try {
         const c = Common as any;
@@ -111,12 +107,17 @@ function reconnectGateway() {
     try {
         const socket = getGatewaySocket();
         if (socket) {
-            if (typeof socket.close === "function") {
+            // Força IDENTIFY novo em vez de RESUME
+            socket.sessionId = null;
+            socket.seq = 0;
+
+            const ws = socket.ws ?? socket.webSocket;
+            if (ws && typeof ws.close === "function") {
+                ws.close(1000);
+            } else if (typeof socket.close === "function") {
                 socket.close();
-            } else if (socket.ws && typeof socket.ws.close === "function") {
-                socket.ws.close();
             }
-            toast(t("Platform updated! Reconnecting Gateway..."));
+            toast(t("Platform updated! Reconnecting..."));
         } else {
             toast(t("Platform updated!"));
         }
@@ -180,8 +181,7 @@ export default definePlugin({
             });
         }
 
-        // Também patcha a instância direta do socket, se existir
-        if (typeof socket.send === "function" && socket.send !== proto.send) {
+        if (typeof socket.send === "function" && socket.send !== proto?.send) {
             const origInstSend = socket.send;
             socket.send = function (op: number, data: any, ...rest: any[]) {
                 if (op === 2 && data?.properties) {
@@ -197,7 +197,6 @@ export default definePlugin({
             });
         }
 
-        // Reconecta se a plataforma não for a padrão, para aplicar o spoof na hora
         if (settings.store.platform && settings.store.platform !== "desktop") {
             reconnectGateway();
         }
@@ -208,7 +207,6 @@ export default definePlugin({
             try { unpatch(); } catch { }
         }
         unpatches = [];
-        // Reconecta para restaurar a identificação original da plataforma
         reconnectGateway();
     }
 });
