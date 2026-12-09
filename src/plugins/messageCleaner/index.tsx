@@ -62,7 +62,7 @@ let isQueueRunning = false;
 let shouldStop = false;
 let currentTask: { name: string; progress: string; percentage: number } | null = null;
 
-let deleteDelay = 800;
+let deleteDelay = 50;
 try {
     const saved = localStorage.getItem("nightcord_mc_delay");
     if (saved) deleteDelay = Math.max(50, Math.min(5000, parseInt(saved, 10) || 800));
