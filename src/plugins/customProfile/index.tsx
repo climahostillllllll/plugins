@@ -3606,6 +3606,14 @@ export default definePlugin({
     },
 
     async start() {
+        // Pedir permissão de CSP para conectar na API
+        try {
+            const allowed = await VencordNative.csp.isDomainAllowed(API_URL, ["connect-src"]);
+            if (!allowed) {
+                await VencordNative.csp.requestAddOverride(API_URL, ["connect-src"], "CustomProfile");
+            }
+        } catch {}
+
         try { document.addEventListener("visibilitychange", handleVisibilityChange); } catch {}
         try { applyAvatarPatchEarly(); } catch {}
         try { addHeaderBarButton("custom-profile-btn", () => <CustomProfileButton />, 10); } catch {}
