@@ -4,76 +4,129 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import "./styles.css";
+
 import { addProfileBadge, BadgePosition, ProfileBadge, removeProfileBadge } from "@api/Badges";
 import { definePluginSettings } from "@api/Settings";
+import { Button } from "@components/Button";
+import { Heading } from "@components/Heading";
+import { DeleteIcon, PlusIcon } from "@components/Icons";
 import { EquicordDevs } from "@utils/constants";
+import { classNameFactory } from "@utils/css";
 import definePlugin, { OptionType } from "@utils/types";
+import { TextInput, useState } from "@webpack/common";
 
-// =============================================
-// COMO USAR:
-// 1. Ative o plugin nas configurações do Equicord
-// 2. Em "Badge Image URL" coloque o link da imagem (pode ser .png, .webp, .gif)
-// 3. Em "Badge Tooltip" coloque o texto que aparece ao passar o mouse
-// 4. Em "Your Discord User ID" coloque seu ID do Discord
-//    (clique direito no seu perfil > Copiar ID de Usuário)
-// 5. Reinicie o Discord
-// =============================================
+const cl = classNameFactory("vc-custom-badge-");
+
+interface BadgeUser {
+    id: string;
+    image: string;
+    tooltip: string;
+}
+
+function BadgeUsersComponent() {
+    const [users, setUsers] = useState<BadgeUser[]>(
+        () => (settings.store.badgeUsers as BadgeUser[]) || []
+    );
+
+    const update = (next: BadgeUser[]) => {
+        setUsers(next);
+        settings.store.badgeUsers = next;
+    };
+
+    return (
+        <section>
+            <Heading>Insígnias Personalizadas</Heading>
+            <p className={cl("hint")}>
+                Adicione pessoas e suas insígnias. Reinicie o Discord após alterar.
+            </p>
+            {users.map((user, i) => (
+                <div key={i} className={cl("card")}>
+                    <div className={cl("fields")}>
+                        <TextInput
+                            value={user.id}
+                            onChange={v => update(users.map((u, j) => j === i ? { ...u, id: v } : u))}
+                            placeholder="ID do Discord (ex: 123456789012345678)"
+                        />
+                        <TextInput
+                            value={user.image}
+                            onChange={v => update(users.map((u, j) => j === i ? { ...u, image: v } : u))}
+                            placeholder="URL da imagem (ex: https://i.imgur.com/foto.png)"
+                        />
+                        <TextInput
+                            value={user.tooltip}
+                            onChange={v => update(users.map((u, j) => j === i ? { ...u, tooltip: v } : u))}
+                            placeholder="Texto ao passar o mouse (ex: Dono, Admin, VIP)"
+                        />
+                    </div>
+                    <Button
+                        className={cl("remove")}
+                        variant="secondary"
+                        onClick={() => update(users.filter((_, j) => j !== i))}
+                        size="min"
+                    >
+                        <DeleteIcon />
+                    </Button>
+                </div>
+            ))}
+            <Button
+                onClick={() => update([...users, { id: "", image: "", tooltip: "" }])}
+                className={cl("add")}
+                size="medium"
+                variant="secondary"
+            >
+                <PlusIcon /> Adicionar pessoa
+            </Button>
+        </section>
+    );
+}
 
 const settings = definePluginSettings({
-    badgeImage: {
-        type: OptionType.STRING,
-        description: "Badge Image URL (link da imagem, ex: https://i.imgur.com/xyz.png)",
-        default: "https://cdn.discordapp.com/emojis/1075509868531933225.webp",
-        restartNeeded: true,
-    },
-    badgeTooltip: {
-        type: OptionType.STRING,
-        description: "Badge Tooltip (texto que aparece ao passar o mouse)",
-        default: "Minha Insígnia",
-        restartNeeded: true,
-    },
-    userId: {
-        type: OptionType.STRING,
-        description: "Your Discord User ID (seu ID do Discord)",
-        default: "",
-        restartNeeded: true,
+    badgeUsers: {
+        description: "Lista de insígnias personalizadas",
+        type: OptionType.COMPONENT,
+        default: [] as BadgeUser[],
+        component: BadgeUsersComponent,
     },
 });
 
-let badge: ProfileBadge | null = null;
+const registeredBadges: ProfileBadge[] = [];
 
 export default definePlugin({
     name: "CustomBadge",
-    description: "Adiciona uma insígnia personalizada no seu perfil do Discord",
+    description: "Adiciona insígnias personalizadas no perfil de qualquer usuário",
     authors: [EquicordDevs.Wolfie],
     settings,
 
     start() {
-        const { badgeImage, badgeTooltip, userId } = settings.store;
+        const users = (settings.store.badgeUsers as BadgeUser[]) || [];
 
-        if (!userId || !badgeImage) return;
+        for (const user of users) {
+            if (!user.id || !user.image) continue;
 
-        badge = {
-            id: "custom-badge-local",
-            description: badgeTooltip || "Custom Badge",
-            iconSrc: badgeImage,
-            position: BadgePosition.START,
-            props: {
-                style: {
-                    borderRadius: "50%",
-                    transform: "scale(0.9)",
+            const badge: ProfileBadge = {
+                id: `custom-badge-${user.id}`,
+                description: user.tooltip || "Custom Badge",
+                iconSrc: user.image,
+                position: BadgePosition.START,
+                props: {
+                    style: {
+                        borderRadius: "50%",
+                        transform: "scale(0.9)",
+                    },
                 },
-            },
-            shouldShow: ({ userId: profileUserId }) => profileUserId === userId,
-        };
+                shouldShow: ({ userId }) => userId === user.id,
+            };
 
-        addProfileBadge(badge);
+            addProfileBadge(badge);
+            registeredBadges.push(badge);
+        }
     },
 
     stop() {
-        if (badge) {
+        for (const badge of registeredBadges) {
             removeProfileBadge(badge);
-            badge = null;
         }
+        registeredBadges.length = 0;
     },
 });
