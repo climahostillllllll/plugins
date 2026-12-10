@@ -152,7 +152,7 @@ async function beginDiscordOAuth(): Promise<{ clientId: string; url: string; sco
             }
         }
     } catch { }
-    const fallbackClientId = "1517976133583245426";
+    const fallbackClientId = "1565715317286641664";
     console.log("[CustomProfile] OAuth using fallback config:", { clientId: fallbackClientId, redirectUri: OAUTH_REDIRECT_URI });
     const url = `https://discord.com/api/oauth2/authorize?client_id=${fallbackClientId}&redirect_uri=${encodeURIComponent(OAUTH_REDIRECT_URI)}&response_type=code&scope=${encodeURIComponent(OAUTH_SCOPES.join(" "))}`;
     return { clientId: fallbackClientId, url, scopes: OAUTH_SCOPES, redirectUri: OAUTH_REDIRECT_URI };
