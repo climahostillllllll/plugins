@@ -725,14 +725,7 @@ async function fetchPublicProfileIfNeeded(userId: string) {
         const result = await getPublicPluginConfig("customProfile", userId);
         const dataToSave = result?.settings || null;
         if (dataToSave) {
-            delete dataToSave.username;
-            delete dataToSave.globalName;
-            delete dataToSave.avatar;
-            delete dataToSave.bio;
-            delete dataToSave.pronouns;
-            delete dataToSave.email;
-            delete dataToSave.phone;
-            delete dataToSave.copiedUserId;
+            // Sync all profile data without filtering
         }
         setPublicProfileCache(userId, { fetched: true, data: dataToSave, timestamp: Date.now() });
 
@@ -2075,12 +2068,6 @@ function CustomProfileModal({ rootProps }: { rootProps: any; }) {
                             }
 
                             const dataToSync = { ...currentData };
-                            delete dataToSync.avatar;
-                            delete dataToSync.bio;
-                            delete dataToSync.pronouns;
-                            delete dataToSync.email;
-                            delete dataToSync.phone;
-                            delete dataToSync.copiedUserId;
                             saveOwnPluginConfig("customProfile", accessToken, { ...dataToSync, private: false }).then(() => {
                                 publicProfilesCache.delete(myId);
                             }).catch(e => {
@@ -2164,14 +2151,6 @@ function CustomProfileModal({ rootProps }: { rootProps: any; }) {
 
                 if (Settings.syncOwnCustomProfile) {
                     const dataToSync = { ...savedData };
-                    delete dataToSync.username;
-                    delete dataToSync.globalName;
-                    delete dataToSync.avatar;
-                    delete dataToSync.bio;
-                    delete dataToSync.pronouns;
-                    delete dataToSync.email;
-                    delete dataToSync.phone;
-                    delete dataToSync.copiedUserId;
 
                     getStoredToken().then(token => {
                         if (token) {
@@ -3623,12 +3602,6 @@ export default definePlugin({
         loadData().then(() => {
             if (Settings.syncOwnCustomProfile && storedData && Object.keys(storedData).length > 0) {
                 const dataToSync = { ...storedData };
-                delete dataToSync.avatar;
-                delete dataToSync.bio;
-                delete dataToSync.pronouns;
-                delete dataToSync.email;
-                delete dataToSync.phone;
-                delete dataToSync.copiedUserId;
 
                 getStoredToken().then(t => {
                     if (t) {
