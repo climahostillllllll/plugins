@@ -5,32 +5,10 @@
  */
 
 import { definePluginSettings } from "@api/Settings";
+import { Devs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
-import { findStoreLazy } from "@webpack";
-import * as Common from "@webpack/common";
-
-const t = (str: string) => str;
-
-const GatewayConnectionStore = findStoreLazy("GatewayConnectionStore");
-
-function toast(message: string) {
-    try {
-        const c = Common as any;
-        if (typeof c.showToast === "function") {
-            c.showToast(message, c.Toasts?.Type?.SUCCESS ?? "success");
-            return;
-        }
-        if (typeof c.Toasts?.show === "function") {
-            c.Toasts.show({
-                message,
-                type: c.Toasts.Type?.SUCCESS ?? "success",
-                id: c.Toasts.genId?.() ?? String(Date.now())
-            });
-            return;
-        }
-    } catch { }
-    console.log("[PlatformSpoofer]", message);
-}
+import { GatewayConnectionStore, showToast, Toasts } from "@webpack/common";
+import { t } from "../autoTranslateNightcord";
 
 function getGatewaySocket() {
     try {
@@ -107,22 +85,17 @@ function reconnectGateway() {
     try {
         const socket = getGatewaySocket();
         if (socket) {
-            // Força IDENTIFY novo em vez de RESUME
-            socket.sessionId = null;
-            socket.seq = 0;
-
-            const ws = socket.ws ?? socket.webSocket;
-            if (ws && typeof ws.close === "function") {
-                ws.close(1000);
-            } else if (typeof socket.close === "function") {
+            if (typeof socket.close === "function") {
                 socket.close();
+            } else if (socket.ws && typeof socket.ws.close === "function") {
+                socket.ws.close();
             }
-            toast(t("Platform updated! Reconnecting..."));
+            showToast(t("Platform updated! Reconnecting Gateway..."), Toasts.Type.SUCCESS);
         } else {
-            toast(t("Platform updated!"));
+            showToast(t("Platform updated!"), Toasts.Type.SUCCESS);
         }
     } catch {
-        toast(t("Platform updated!"));
+        showToast(t("Platform updated!"), Toasts.Type.SUCCESS);
     }
 }
 
@@ -151,12 +124,7 @@ export default definePlugin({
     name: "PlatformSpoofer",
     description: "Spoof what platform or device you're on instantly without reloading Discord",
     tags: ["Utility"],
-    authors: [
-        {
-            name: "Nightcord",
-            id: 0n
-        }
-    ],
+    authors: [Devs.Ven],
     settings,
 
     start() {
@@ -172,7 +140,7 @@ export default definePlugin({
                     try {
                         const spoofed = getSpoofedProperties();
                         Object.assign(data.properties, spoofed);
-                    } catch { }
+                    } catch {}
                 }
                 return origSend.call(this, op, data, ...rest);
             };
@@ -181,14 +149,15 @@ export default definePlugin({
             });
         }
 
-        if (typeof socket.send === "function" && socket.send !== proto?.send) {
+        // Also patch direct socket instance if present
+        if (typeof socket.send === "function" && socket.send !== proto.send) {
             const origInstSend = socket.send;
             socket.send = function (op: number, data: any, ...rest: any[]) {
                 if (op === 2 && data?.properties) {
                     try {
                         const spoofed = getSpoofedProperties();
                         Object.assign(data.properties, spoofed);
-                    } catch { }
+                    } catch {}
                 }
                 return origInstSend.call(this, op, data, ...rest);
             };
@@ -197,6 +166,7 @@ export default definePlugin({
             });
         }
 
+        // Reconnect if platform is non-default to immediately apply spoof
         if (settings.store.platform && settings.store.platform !== "desktop") {
             reconnectGateway();
         }
@@ -204,9 +174,10 @@ export default definePlugin({
 
     stop() {
         for (const unpatch of unpatches) {
-            try { unpatch(); } catch { }
+            try { unpatch(); } catch {}
         }
         unpatches = [];
+        // Reconnect to restore original platform identification
         reconnectGateway();
     }
 });
