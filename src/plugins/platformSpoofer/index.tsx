@@ -5,10 +5,31 @@
  */
 
 import { definePluginSettings } from "@api/Settings";
-import { Devs } from "@utils/constants";
 import definePlugin, { OptionType } from "@utils/types";
-import { GatewayConnectionStore, showToast, Toasts } from "@webpack/common";
-import { t } from "../autoTranslateNightcord";
+import { findStoreLazy } from "@webpack";
+import * as Common from "@webpack/common";
+
+// Helper falso de tradução: o Equicord não tem o módulo de tradução do Nightcord,
+// então isso só devolve o texto original sem traduzir.
+const t = (str: string) => str;
+
+// Tenta pegar a GatewayConnectionStore de @webpack/common; se não existir lá,
+// procura ela "na unha" com findStoreLazy. Ajuste isso se achar o nome certo.
+const GatewayConnectionStore =
+    (Common as any).GatewayConnectionStore ?? findStoreLazy("GatewayConnectionStore");
+
+// Solução provisória pra mostrar a notificação (toast): tenta achar showToast/Toasts
+// em @webpack/common; se não achar, só escreve no console pra não quebrar o build.
+function toast(message: string) {
+    try {
+        const anyCommon = Common as any;
+        if (typeof anyCommon.showToast === "function" && anyCommon.Toasts?.Type) {
+            anyCommon.showToast(message, anyCommon.Toasts.Type.SUCCESS);
+            return;
+        }
+    } catch {}
+    console.log("[PlatformSpoofer]", message);
+}
 
 function getGatewaySocket() {
     try {
@@ -90,12 +111,12 @@ function reconnectGateway() {
             } else if (socket.ws && typeof socket.ws.close === "function") {
                 socket.ws.close();
             }
-            showToast(t("Platform updated! Reconnecting Gateway..."), Toasts.Type.SUCCESS);
+            toast(t("Platform updated! Reconnecting Gateway..."));
         } else {
-            showToast(t("Platform updated!"), Toasts.Type.SUCCESS);
+            toast(t("Platform updated!"));
         }
     } catch {
-        showToast(t("Platform updated!"), Toasts.Type.SUCCESS);
+        toast(t("Platform updated!"));
     }
 }
 
@@ -124,7 +145,7 @@ export default definePlugin({
     name: "PlatformSpoofer",
     description: "Spoof what platform or device you're on instantly without reloading Discord",
     tags: ["Utility"],
-    authors: [Devs.Ven],
+    authors: [{ name: "Nightcord", id: 0n }],
     settings,
 
     start() {
