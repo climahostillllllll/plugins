@@ -4,8 +4,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import "./style.css";
-
 import { showNotification } from "@api/Notifications";
 import { definePluginSettings } from "@api/Settings";
 import { useForceUpdater } from "@utils/react";
